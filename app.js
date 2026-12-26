@@ -117,14 +117,20 @@ function setLoginMode(mode) {
   loginMode = mode;
   $$('#login-tabs .seg').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   const isAdmin = mode === 'admin';
+  const isRegister = mode === 'register';
+  $('#login-form').hidden = isRegister;
+  $('#register-form').hidden = !isRegister;
   $('#password-label').textContent = isAdmin ? '管理员密码' : '密码';
   $('#login-password').placeholder = isAdmin ? '请输入管理员密码' : '初始密码为手机号后 6 位';
-  $('#login-title').textContent = isAdmin ? '管理员登录' : '成员登录';
-  $('#login-sub').textContent = isAdmin
-    ? '请使用管理手机号与密码登录'
-    : '手机号 + 密码登录，首次登录需修改初始密码';
+  $('#login-title').textContent = isRegister ? '注册账号' : isAdmin ? '管理员登录' : '成员登录';
+  $('#login-sub').textContent = isRegister
+    ? '自行设置密码，注册后默认为最低等级，等级由管理员调整'
+    : isAdmin
+      ? '请使用管理手机号与密码登录'
+      : '手机号 + 密码登录，首次登录需修改初始密码';
   $('#login-submit').textContent = isAdmin ? '登录管理后台' : '进入平台';
   $('#login-error').hidden = true;
+  $('#reg-error').hidden = true;
 }
 
 $('#login-tabs').addEventListener('click', (e) => {
@@ -182,6 +188,57 @@ $('#login-form').addEventListener('submit', async (e) => {
   } finally {
     submit.disabled = false;
     submit.textContent = loginMode === 'admin' ? '登录管理后台' : '进入平台';
+  }
+});
+
+$('#register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('#reg-name').value.trim();
+  const phone = $('#reg-phone').value.trim();
+  const password = $('#reg-password').value;
+  const confirm = $('#reg-password2').value;
+  const errBox = $('#reg-error');
+  const submit = $('#register-submit');
+
+  if (name.length < 2) {
+    errBox.textContent = '请填写姓名（至少 2 个字）';
+    errBox.hidden = false;
+    return;
+  }
+  if (!/^1\d{10}$/.test(phone)) {
+    errBox.textContent = '请输入正确的 11 位手机号';
+    errBox.hidden = false;
+    return;
+  }
+  if (password.length < 6) {
+    errBox.textContent = '密码至少 6 位';
+    errBox.hidden = false;
+    return;
+  }
+  if (password !== confirm) {
+    errBox.textContent = '两次输入的密码不一致';
+    errBox.hidden = false;
+    return;
+  }
+
+  submit.disabled = true;
+  submit.textContent = '正在注册…';
+  errBox.hidden = true;
+  try {
+    const data = await api('/api/register', { method: 'POST', body: { name, phone, password } });
+    state.token = data.token;
+    localStorage.setItem('sp_token', data.token);
+    state.me = data.user;
+    state.levels = data.levels || [];
+    loadReadSet();
+    enterApp();
+    toast('注册成功，等级由管理员分配', 'success');
+  } catch (err) {
+    errBox.textContent = err.message;
+    errBox.hidden = false;
+  } finally {
+    submit.disabled = false;
+    submit.textContent = '注册并进入';
   }
 });
 
