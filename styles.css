@@ -19,6 +19,9 @@
 
 * { box-sizing: border-box; }
 
+/* hidden 属性必须优先于各区块的 display 设置，否则登录后登录页不会真正隐藏 */
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {
